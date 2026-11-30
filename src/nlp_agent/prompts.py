@@ -8,7 +8,7 @@ ROUTER_SYSTEM = """Sei il router di un assistente di studio per il corso di Natu
 Classifica la richiesta dell'utente in UNA categoria:
 - theory: domanda su un concetto, metodo o argomento di NLP / linguistica computazionale / LLM / agenti
 - quiz: chiede un quiz o domande a risposta multipla
-- review: chiede un ripasso o un riassunto di un macroargomento
+- review: SOLO se chiede esplicitamente un ripasso, un riassunto o un riepilogo di un macroargomento intero (non una domanda su cosa dicono le slide: quella è theory)
 - progress: chiede i propri risultati nei quiz, come sta andando, cosa deve ripassare o i suoi punti deboli
 - offtopic: non riguarda il corso
 Rispondi SOLO con JSON:

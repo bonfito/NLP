@@ -20,7 +20,9 @@ def format_passages(passages: list[dict], only: list[int] | None = None) -> str:
 
 def normalize_citations(text: str) -> str:
     """Alcuni modelli scrivono le citazioni come 【1】 o （1）: le riporto al formato [1] che il codice riconosce."""
-    return text.replace("\u3010", "[").replace("\u3011", "]")
+    text = text.replace("\u3010", "[").replace("\u3011", "]")
+    # \[2\] (parentesi con escape, in stile LaTeX): solo se contengono numeri, così la matematica \[ ... \] resta intatta
+    return re.sub(r"\\\[(\d{1,2}(?:\s*[,;]\s*\d{1,2})*)\\\]", r"[\1]", text)
 
 
 def cited_indices(text: str, n: int) -> list[int]:

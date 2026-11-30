@@ -197,3 +197,10 @@ def test_citation_formats_are_recognised():
     assert normalize_citations("vedi \u30101\u3011") == "vedi [1]"
     assert cited_indices("a \u30101\u3011 b [2, 3] c [1][4]", 6) == [1, 2, 3, 4]
     assert cited_indices("fuori range [9]", 6) == []
+
+
+def test_escaped_bracket_citations_are_recognised_but_latex_is_kept():
+    from nlp_agent.nodes.helpers import cited_indices, normalize_citations
+
+    assert cited_indices(r"vedi \[1\] e \[3\]", 6) == [1, 3]
+    assert normalize_citations(r"\[ x = 1 \]") == r"\[ x = 1 \]"
