@@ -29,9 +29,12 @@ presentate come sue tesi.
 
 ## Come si usa
 
+Guida passo-passo all'installazione (Windows/PowerShell): [`docs/GUIDA_INSTALLAZIONE.pdf`](docs/GUIDA_INSTALLAZIONE.pdf).
+
 ```bash
 pip install -r requirements.txt
-cp .env.example .env                  # scegliere LLM (Ollama locale o API) e modello di embedding
+pip install -e .
+cp .env.example .env                  # scegliere LLM (Groq gratuito o Ollama locale) e modello di embedding
 # mettere i materiali in data/raw/    (NON vanno su GitHub: sono coperti da .gitignore)
 python -m nlp_agent.cli index         # ingestion + embeddings (usa OCR dove serve)
 python -m nlp_agent.cli chat          # chat interattiva
@@ -45,6 +48,20 @@ python scripts/inspect_ingest.py      # chunk per file e avvisi, senza embedding
 ```
 
 Per l'OCR serve `tesseract` installato nel sistema.
+
+### Configurazione LLM consigliata (gratuita)
+
+Chiave gratuita su console.groq.com (da non condividere), poi nel file `.env`:
+
+```
+LLM_PROVIDER=openai
+OPENAI_BASE_URL=https://api.groq.com/openai/v1
+OPENAI_API_KEY=la_tua_chiave
+LLM_MODEL=openai/gpt-oss-120b
+LLM_REASONING_EFFORT=low
+```
+
+In alternativa Ollama in locale (es. `qwen3.5:9b`): nessun limite ma 5-11 minuti a domanda su CPU.
 
 ### Progressi e interfaccia web
 
@@ -68,28 +85,34 @@ tutorial / libro). Il locator di citazione è *slide N* per le slide, *pp. N* pe
 - **Slide quasi solo immagini** (es. `Agents.pdf`: 12 pagine su 13 con immagini, le slide di codice sono screenshot;
   anche `SpeechRecognition`, `SpeechSampling`, `NetEmbedding`). Il testo indicizzato è scarso: per queste servono i
   tutorial/articoli. Estensione possibile: descrivere le pagine con un LLM con visione in fase di ingestion.
-- **Squilibrio dell'indice:** `FSTTutorial.pdf` (409 pagine) pesa circa il 29% dei chunk e può affollare i risultati.
-  Da misurare con l'embedder vero; rimedi: limitare i risultati per file, o riclassificare.
+- **Squilibrio dell'indice:** `FSTTutorial.pdf` (409 pagine) pesa circa il 29% dei chunk. Il retrieval è ibrido
+  (denso + BM25, fusione RRF) con al massimo 2 passaggi per file (4 per le slide) e almeno 2 passaggi da slide.
 - **Lingua:** documenti in inglese, domande in italiano → serve un embedder multilingua (default
   `intfloat/multilingual-e5-small`) e la query in inglese prodotta dal router.
 - Il **judge** è lo stesso LLM che risponde: un judge debole lascia passare errori. Con modelli piccoli verificare a mano un campione.
 
 ## Valutazione
 
-`eval/questions.yaml`: domande con risposta attesa, file e macroargomento corretti. Misura correttezza (agente vs.
-baseline senza retrieval), accuratezza della fonte (file e macroargomento), interventi del judge, rifiuto delle
-domande fuori tema, attribuzione delle tesi del docente. **Stato: 26 domande** (23 di teoria, 3 fuori tema),
-scritte su Embeddings, DNNs, PromptingLLMs, SOTA4LLMs2026, Agents, NLPApplications, LangGraph, tokenizzazione, RAG.
-**Da aggiungere** per arrivare a 30-40 e coprire Part I (n-grammi, probabilità, valutazione, corpora) e Part II
-(ASR, parsing, WordNet/WSD, FrameNet).
+`eval/questions.yaml`: **40 domande** (37 di teoria, 3 fuori tema) con risposta attesa, file e macroargomento corretti,
+distribuite su Part I, II, III ed Extra. `python eval/run_eval.py` confronta l'agente con lo stesso LLM senza retrieval e
+misura correttezza (giudicata da un LLM con la risposta attesa davanti), accuratezza della fonte (file e macroargomento),
+interventi del judge, rifiuto delle domande fuori tema, attribuzione delle tesi del docente.
 
-## Divisione del lavoro
+Con Groq `openai/gpt-oss-120b` il piano gratuito (circa 200.000 token al giorno) non basta per un run completo: lo script
+salva un checkpoint dopo ogni domanda e riparte da dove si era fermato.
 
-| | Jacopo | Giacomo |
-|---|---|---|
-| Ingestion e retrieval | verifica `course_map.yaml` sulla scaletta, OCR, chunking, misura recall con l'embedder vero | |
-| Agente | | prompt di router/answer/judge/quiz, scelta di LLM e provider, interfaccia |
-| Valutazione | domande Part I | domande Part II, esecuzione e analisi dei risultati |
-| Relazione | metodo e ingestion | architettura e risultati |
+```bash
+python eval/run_eval.py --checkpoint eval/results/checkpoint.json
+python scripts/merge_eval.py run1.json run2.json -o eval/results/final.json   # unisce più sessioni
+```
 
-(Proposta iniziale: scambiatevi i ruoli come preferite.)
+| Metrica (37 domande di teoria) | Risultato |
+|---|---|
+| Correttezza agente | 97% (36/37) |
+| Correttezza baseline senza retrieval | 73% |
+| File atteso tra le fonti / macroargomento atteso | 100% / 100% |
+| Tesi del docente attribuite al docente | 100% |
+| Domande fuori tema rifiutate | 3/3 |
+
+Cautele: il grader è lo stesso modello che risponde, le risposte attese le abbiamo scritte noi, il campione è piccolo e
+le cinque domande rilanciate dopo le correzioni sono state scelte guardando gli errori del primo run. Dettagli nella relazione.
