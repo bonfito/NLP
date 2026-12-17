@@ -45,6 +45,28 @@ def opinion_note(text: str, passages: list[dict]) -> str:
     return f"\n\nNota: i passaggi {refs} riportano tesi personali del docente (prof. Tamburini), non dati neutri."
 
 
+_PASSAGE_REF = re.compile(
+    r"\(?\s*(?:(?:come\s+)?(?:indicat|descritt|riportat|spiegat|menzionat|dett)[oaie]?\s+)?"
+    r"(?:secondo|stando\s+a(?:l|i)|nel|nei|dal|dai|del|dei|in|according\s+to|in)?\s*(?:il\s+|i\s+|the\s+)?"
+    r"(?:passagg(?:io|i)|passages?)\s*\[?\d+\]?(?:\s*(?:,|e|and)\s*\[?\d+\]?)*\s*\)?",
+    re.IGNORECASE)
+_BRACKET_REF = re.compile(r"\s*\[\d+(?:\s*,\s*\d+)*\]")
+
+
+def strip_passage_refs(text: str) -> str:
+    """Toglie da domande, opzioni e spiegazioni dei quiz i rimandi ai passaggi («secondo il passaggio 5», «[3]»):
+    chi fa il quiz non vede i passaggi, quindi la domanda deve reggersi da sola. Il prompt lo vieta già,
+    ma il modello non sempre lo rispetta."""
+    starts_with_ref = bool(_PASSAGE_REF.match(str(text).lstrip()))
+    t = _PASSAGE_REF.sub(" ", str(text))
+    t = _BRACKET_REF.sub("", t)
+    t = re.sub(r"\s+([?.,;:!])", r"\1", t)
+    t = re.sub(r",\s*([?.;:!])", r"\1", t)
+    t = re.sub(r"\s{2,}", " ", t).strip()
+    t = re.sub(r"^[,;:\s]+", "", t)
+    return t[:1].upper() + t[1:] if (t and starts_with_ref) else t   # maiuscola solo se il rimando apriva la frase
+
+
 def _strip_label(option: str) -> str:
     """Toglie un'eventuale etichetta 'A)' / 'B.' che il modello ha già scritto (evita 'A) A) ...')."""
     return re.sub(r"^\s*[A-Da-d][\)\.:]\s+", "", str(option))
@@ -178,7 +200,9 @@ def build_graph(llm: LLM, store: VectorStore, settings: Settings, progress: Prog
             from .nodes.helpers import source_entry
             e = source_entry(src)
             entries.append(e)
-            clean = [_strip_label(o) for o in it["options"]]
+            clean = [strip_passage_refs(_strip_label(o)) for o in it["options"]]
+            it["question"] = strip_passage_refs(it["question"])
+            it["explanation"] = strip_passage_refs(it["explanation"])
             structured.append({"question": it["question"], "options": clean, "correct": it["correct"],
                                "explanation": it["explanation"], "macro": e["macro"], "file": e["file"], "source": e})
             opts = "\n".join(f"   {'ABCD'[i]}) {o}" for i, o in enumerate(clean))

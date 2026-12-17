@@ -204,3 +204,19 @@ def test_escaped_bracket_citations_are_recognised_but_latex_is_kept():
 
     assert cited_indices(r"vedi \[1\] e \[3\]", 6) == [1, 3]
     assert normalize_citations(r"\[ x = 1 \]") == r"\[ x = 1 \]"
+
+
+def test_quiz_strips_passage_references(store, settings):
+    from nlp_agent.graph import strip_passage_refs
+    assert strip_passage_refs("Quale affermazione è vera sugli embeddings secondo il passaggio 5?") == \
+        "Quale affermazione è vera sugli embeddings?"
+    assert strip_passage_refs("Secondo il passaggio [2], cosa fa la self-attention?") == "Cosa fa la self-attention?"
+    assert strip_passage_refs("Il Transformer usa la self-attention [3].") == "Il Transformer usa la self-attention."
+    assert strip_passage_refs("Quale passaggio del corso descrive il BPE?") == "Quale passaggio del corso descrive il BPE?"
+    quiz = json.dumps([{"question": "Cosa calcola la self-attention secondo il passaggio 1?",
+                        "options": ["a [1]", "b", "c", "d"], "correct": 1,
+                        "explanation": "Come indicato nel passaggio 1, usa Query-Key-Value.", "source": 1}])
+    out = run(FakeLLM(route="quiz", quiz=quiz), store, settings, "fammi un quiz sulla self-attention")
+    item = out["quiz_items"][0]
+    assert "passaggio" not in item["question"] and "passaggio" not in item["explanation"]
+    assert item["options"][0] == "a"
